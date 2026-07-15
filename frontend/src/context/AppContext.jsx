@@ -2,7 +2,8 @@ import React, { createContext, useState, useEffect, useContext } from 'react';
 
 const AppContext = createContext();
 
-const API_BASE = 'http://localhost:5000/api';
+const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
+const ORGANIZER_API_KEY = import.meta.env.VITE_ORGANIZER_API_KEY || 'dev-admin-secret';
 
 export const AppProvider = ({ children }) => {
   const [activeTab, setActiveTab] = useState('fan'); // 'fan' | 'organizer'
@@ -36,9 +37,13 @@ export const AppProvider = ({ children }) => {
   ]);
 
   // Initial Fetch Data
-  const fetchData = async () => {
+  const fetchData = async (force = false) => {
+    // Optimization: Skip fetching when document is not visible/active
+    if (!force && document.visibilityState !== 'visible') {
+      return;
+    }
     try {
-      setLoading(true);
+      if (force) setLoading(true);
       const [crowdRes, foodRes, lfRes, sustainRes, alertsRes] = await Promise.all([
         fetch(`${API_BASE}/stadium/crowd`).then(res => res.json()).catch(() => getMockCrowd()),
         fetch(`${API_BASE}/stadium/food-stalls`).then(res => res.json()).catch(() => getMockFood()),
@@ -67,10 +72,22 @@ export const AppProvider = ({ children }) => {
   };
 
   useEffect(() => {
-    fetchData();
+    fetchData(true);
     // Poll updates every 6 seconds to simulate real-time sensors
-    const interval = setInterval(fetchData, 6000);
-    return () => clearInterval(interval);
+    const interval = setInterval(() => fetchData(false), 6000);
+
+    // Fetch immediately when tab becomes visible again
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        fetchData(false);
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
   }, []);
 
   // Post new lost item
@@ -82,7 +99,7 @@ export const AppProvider = ({ children }) => {
         body: JSON.stringify(item)
       });
       if (res.ok) {
-        fetchData();
+        fetchData(true);
         return true;
       }
     } catch (e) {
@@ -113,16 +130,19 @@ export const AppProvider = ({ children }) => {
     return runLocalMockMatcher(description);
   };
 
-  // Broadcast Organizer Emergency Alert
+  // Broadcast Organizer Emergency Alert - Authorized
   const broadcastAlert = async (message, severity) => {
     try {
       const res = await fetch(`${API_BASE}/stadium/alerts/broadcast`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${ORGANIZER_API_KEY}`
+        },
         body: JSON.stringify({ message, severity })
       });
       if (res.ok) {
-        fetchData();
+        fetchData(true);
         return true;
       }
     } catch (e) {
@@ -139,26 +159,34 @@ export const AppProvider = ({ children }) => {
     return true;
   };
 
-  // Clear Organizer alerts
+  // Clear Organizer alerts - Authorized
   const clearAlerts = async () => {
     try {
-      await fetch(`${API_BASE}/stadium/alerts/clear`, { method: 'POST' });
-      fetchData();
+      await fetch(`${API_BASE}/stadium/alerts/clear`, { 
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${ORGANIZER_API_KEY}`
+        }
+      });
+      fetchData(true);
     } catch (e) {
       setAlerts([]);
     }
   };
 
-  // Update Section Occupancy from Organizer panel
+  // Update Section Occupancy from Organizer panel - Authorized
   const updateSectionOccupancy = async (id, current) => {
     try {
       const res = await fetch(`${API_BASE}/stadium/crowd/update`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${ORGANIZER_API_KEY}`
+        },
         body: JSON.stringify({ id, current })
       });
       if (res.ok) {
-        fetchData();
+        fetchData(false);
         return true;
       }
     } catch (e) {
