@@ -1,6 +1,7 @@
 import React, { Suspense } from 'react';
 import { useApp } from './context/AppContext';
 import { Eye, ShieldAlert, Calendar, Users, MapPin, CheckCircle2 } from 'lucide-react';
+import AuthPanel from './components/AuthPanel';
 
 // Lazy loading component modules for performance & code-splitting
 const MapViewer = React.lazy(() => import('./components/MapViewer'));
@@ -23,7 +24,9 @@ const App = () => {
     alerts,
     crowdSections,
     accessibilityMode,
-    setAccessibilityMode
+    setAccessibilityMode,
+    error,
+    dataStatus
   } = useApp();
 
   // Handle accessibility variables
@@ -46,6 +49,12 @@ const App = () => {
           <span>
             [FIFA OPERATIONS WARNING]: {alerts[alerts.length - 1].message}
           </span>
+        </div>
+      )}
+
+      {error && (
+        <div className="bg-amber-500/10 border-b border-amber-400/40 text-amber-300 px-4 py-2 text-[10px] font-semibold text-center">
+          {error}
         </div>
       )}
 
@@ -84,8 +93,9 @@ const App = () => {
               <span>Attendance: <b className="text-slate-100">{currentOccupancy.toLocaleString()}</b></span>
             </div>
             <span className="text-slate-700" aria-hidden="true">|</span>
-            <span className="flex items-center gap-1 text-[10px] text-emerald-400 font-bold bg-emerald-500/10 px-1.5 py-0.5 rounded">
-              <CheckCircle2 size={10} aria-hidden="true" /> Live Simulation
+            <span className={`flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded ${dataStatus === 'degraded' ? 'text-amber-300 bg-amber-500/10' : 'text-emerald-400 bg-emerald-500/10'}`}>
+              <CheckCircle2 size={10} aria-hidden="true" />
+              {dataStatus === 'degraded' ? 'Live Data (Degraded)' : 'Live Data'}
             </span>
           </div>
 
@@ -145,6 +155,9 @@ const App = () => {
 
       {/* Main Dashboard Layout Area */}
       <main className="max-w-7xl mx-auto px-6 mt-6">
+        <div className="mb-6 max-w-md">
+          <AuthPanel />
+        </div>
         <Suspense fallback={<ComponentLoader />}>
           {/* FAN PORTAL VIEW */}
           {activeTab === 'fan' && (

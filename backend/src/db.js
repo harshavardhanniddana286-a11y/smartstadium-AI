@@ -2,6 +2,7 @@
 // IN-MEMORY STADIUM DATABASE STATE (Simulates Firestore)
 // ==========================================
 export const dbState = {
+  users: [],
   crowdSections: [
     { id: 'sec-a', name: 'West Stand (Upper)', capacity: 15000, current: 12750, density: 85, status: 'Dense', coordinates: { x: 30, y: 35 }, type: 'Regular' },
     { id: 'sec-b', name: 'West Stand (Lower)', capacity: 12000, current: 6000, density: 50, status: 'Normal', coordinates: { x: 30, y: 65 }, type: 'Accessibility Friendly' },

@@ -15,6 +15,11 @@ export const validate = (schema) => (req, res, next) => {
   next();
 };
 
+const passwordSchema = z.string()
+  .min(8, 'Password must be at least 8 characters')
+  .max(128)
+  .regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z\d]).+$/, 'Password must include uppercase, lowercase, number, and symbol');
+
 export const crowdUpdateSchema = z.object({
   id: z.string().min(1, 'Section ID is required'),
   current: z.number().int().nonnegative('Occupancy must be a non-negative integer')
@@ -33,6 +38,18 @@ export const lostFoundSchema = z.object({
 export const alertBroadcastSchema = z.object({
   message: z.string().min(5, 'Message must be at least 5 characters').max(300),
   severity: z.enum(['info', 'warning', 'danger'])
+});
+
+export const authRegisterSchema = z.object({
+  name: z.string().min(2, 'Name must be at least 2 characters').max(100),
+  email: z.string().email('A valid email is required'),
+  password: passwordSchema,
+  role: z.enum(['fan', 'organizer']).default('fan')
+});
+
+export const authLoginSchema = z.object({
+  email: z.string().email('A valid email is required'),
+  password: passwordSchema
 });
 
 export const chatSchema = z.object({

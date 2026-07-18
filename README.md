@@ -9,15 +9,15 @@ Using a futuristic dark neon UI with premium glassmorphic accents, the system le
 ## 🏗️ Project Architecture & Components
 
 The application is structured as a full-stack monorepo:
-1. **Frontend (`/frontend`)**: A React + Vite SPA built using **Tailwind CSS v3**, **Lucide Icons**, and custom SVG analytics gauges. It runs a modular state machine loaded from a central context (`AppContext.jsx`) with live-sensor polling simulation.
-2. **Backend (`/backend`)**: A Node.js + Express API server that coordinates with the **Google Gemini SDK** (`@google/generative-ai`) and coordinates in-memory simulated collections representing a real-time Firestore database schema.
+1. **Frontend (`/frontend`)**: A React + Vite SPA built using **Tailwind CSS v3**, **Lucide Icons**, and custom SVG analytics gauges. It runs a modular state machine loaded from a central context (`AppContext.jsx`) with live API integrations and an auth-aware session layer.
+2. **Backend (`/backend`)**: A Node.js + Express API server that coordinates with the **Google Gemini SDK** (`@google/generative-ai`), exposes a JWT-based authentication layer, and persists stadium data through a repository abstraction that supports MongoDB when configured and safely falls back to the in-memory demo store when needed.
 
 ```mermaid
 graph TD
   User([User / Fan / Organizer]) -->|HTTP / WebSpeech| FE[Vite + React Frontend]
   FE -->|API Requests| BE[Express Node.js Backend]
   BE -->|AI Queries & Embeds| Gemini[Gemini API v1.5 Flash]
-  BE -->|State Queries| DB[(Simulated Firestore Database)]
+  BE -->|JWT Auth & Stadium Repository| DB[(MongoDB / In-Memory Fallback)]
   DB -->|Real-Time Status| BE
   BE -->|JSON Response| FE
 ```
@@ -58,9 +58,9 @@ HACK2SKILL/
 
 ---
 
-## 💾 Database Schema (Firestore Collections)
+## 💾 Data Model & Persistence
 
-The app operates on five distinct schema configurations:
+The app operates on five distinct stadium collections and now supports a repository layer that reads and writes through MongoDB when `MONGO_URI` is configured, while remaining resilient with the in-memory fallback during local or demo runs.
 *   **`crowd_data` (Stands)**:
     *   `id`: Section ID (e.g. `sec-a`)
     *   `name`: Stand location title
@@ -110,12 +110,16 @@ Copy and set up keys for backend:
 ```bash
 cp backend/.env.example backend/.env
 ```
-Inside `backend/.env`, add your Gemini API Key:
+Inside `backend/.env`, add your runtime configuration:
 ```env
 PORT=5000
 GEMINI_API_KEY=YOUR_GEMINI_API_KEY_HERE
+JWT_SECRET=your-long-secure-jwt-secret
+JWT_EXPIRES_IN=1h
+MONGO_URI=mongodb://127.0.0.1:27017/smartstadium
+MONGO_DB_NAME=smartstadium
 ```
-*Note: If the key is not set or left default, the system gracefully falls back to a smart simulated AI engine so you can demo the application instantly.*
+*Note: If the Gemini key is not set or left default, the system gracefully falls back to a smart simulated AI engine so you can demo the application instantly. If Mongo is not configured, the repository layer continues in a safe in-memory mode.*
 
 ### 3. Launch Backend API Server
 Navigate to the `/backend` folder and run the start script:

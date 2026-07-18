@@ -15,6 +15,7 @@ const VoiceAssistant = () => {
   const [isListening, setIsListening] = useState(false);
   const [isMuted, setIsMuted] = useState(!accessibilityMode.audioGuidance);
   const [chatLoading, setChatLoading] = useState(false);
+  const [statusMessage, setStatusMessage] = useState('');
   const chatEndRef = useRef(null);
 
   // Web Speech API interfaces
@@ -89,12 +90,13 @@ const VoiceAssistant = () => {
 
   const toggleListening = () => {
     if (!SpeechRecognition) {
-      alert('Speech recognition is not supported in this browser. Please try Chrome/Edge.');
+      setStatusMessage('Speech recognition is not supported in this browser. Please try Chrome or Edge.');
       return;
     }
     if (isListening) {
       recognitionRef.current?.stop();
     } else {
+      setStatusMessage('Listening...');
       recognitionRef.current?.start();
     }
   };
@@ -127,8 +129,9 @@ const VoiceAssistant = () => {
         <div className="flex items-center gap-2">
           {/* Language Selector */}
           <div className="flex items-center gap-1.5 bg-slate-900/60 border border-slate-800 px-2 py-1 rounded-lg">
-            <Languages size={14} className="text-slate-400" />
+            <Languages size={14} className="text-slate-400" aria-hidden="true" />
             <select
+              aria-label="Select language for the assistant"
               value={language}
               onChange={(e) => setLanguage(e.target.value)}
               className="bg-transparent text-xs text-slate-200 outline-none border-none cursor-pointer font-semibold"
@@ -141,10 +144,12 @@ const VoiceAssistant = () => {
 
           {/* Voice Synthesis Mute Toggle */}
           <button
+            type="button"
             onClick={() => {
               setIsMuted(!isMuted);
               if (!isMuted) window.speechSynthesis.cancel();
             }}
+            aria-label={isMuted ? 'Unmute voice reader' : 'Mute voice reader'}
             className={`p-1.5 rounded-lg border transition ${isMuted ? 'border-slate-800 text-slate-500 hover:text-slate-300' : 'border-emerald-500/30 text-emerald-400 bg-emerald-500/5'}`}
             title={isMuted ? "Unmute voice reader" : "Mute voice reader"}
           >
@@ -154,7 +159,7 @@ const VoiceAssistant = () => {
       </div>
 
       {/* Messages Feed */}
-      <div className="flex-1 overflow-y-auto pr-2 space-y-4 mb-4 text-xs">
+      <div className="flex-1 overflow-y-auto pr-2 space-y-4 mb-4 text-xs" role="log" aria-live="polite" aria-label="Assistant conversation history">
         {chatHistory.map((msg, idx) => (
           <div key={idx} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
             <div
@@ -204,7 +209,9 @@ const VoiceAssistant = () => {
       {/* Action Input Bar */}
       <div className="flex items-center gap-2">
         <button
+          type="button"
           onClick={toggleListening}
+          aria-label={isListening ? 'Stop microphone input' : 'Start microphone input'}
           className={`p-3 rounded-xl border transition duration-300 ${
             isListening
               ? 'bg-red-500/20 border-red-500 text-red-500 animate-pulse'
@@ -219,16 +226,22 @@ const VoiceAssistant = () => {
           value={inputText}
           onChange={(e) => setInputText(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && handleSend()}
+          aria-label="Ask SmartStadium AI"
           placeholder={`Ask anything in ${language}...`}
           className="flex-1 bg-slate-900/60 border border-slate-800/80 rounded-xl px-4 py-3 text-xs outline-none text-slate-100 placeholder-slate-500 focus:border-[#00F2FE]/50 transition"
         />
         <button
+          type="button"
           onClick={() => handleSend()}
+          aria-label="Send message to the assistant"
           className="p-3 rounded-xl bg-gradient-to-r from-[#00F2FE] to-[#00C6FF] text-slate-950 font-bold hover:shadow-[0_0_15px_rgba(0,242,254,0.4)] transition"
         >
           <Send size={18} />
         </button>
       </div>
+      {statusMessage && (
+        <div className="text-[10px] text-slate-300 mt-2" role="status" aria-live="polite">{statusMessage}</div>
+      )}
     </div>
   );
 };

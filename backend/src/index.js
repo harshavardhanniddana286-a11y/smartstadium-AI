@@ -5,13 +5,20 @@ import rateLimit from 'express-rate-limit';
 import { env } from './config/env.js';
 import stadiumRouter from './routes/stadium.js';
 import aiRouter from './routes/ai.js';
+import authRouter from './routes/auth.js';
 import { errorHandler } from './middleware/errorHandler.js';
+import { initializeRepository } from './services/stadiumRepository.js';
 
-const app = express();
+export const app = express();
 const PORT = env.PORT;
 
+app.disable('x-powered-by');
+
 // 1. Basic HTTP Security headers
-app.use(helmet());
+app.use(helmet({
+  crossOriginResourcePolicy: false,
+  contentSecurityPolicy: false
+}));
 
 // 2. CORS configuration
 const allowedOrigins = process.env.ALLOWED_ORIGINS
@@ -32,7 +39,7 @@ app.use(cors({
 }));
 
 // 3. Request parsers
-app.use(express.json());
+app.use(express.json({ limit: '1mb' }));
 
 // 4. Rate Limiting
 const generalLimiter = rateLimit({
@@ -55,6 +62,7 @@ app.use('/api/', generalLimiter);
 app.use('/api/ai/', aiLimiter);
 
 // 5. Routes
+app.use('/api/auth', authRouter);
 app.use('/api/stadium', stadiumRouter);
 app.use('/api/ai', aiRouter);
 
@@ -67,6 +75,13 @@ app.get('/health', (req, res) => {
 app.use(errorHandler);
 
 // Start Server
-app.listen(PORT, () => {
-  console.log(`SmartStadium AI backend listening on port ${PORT} in ${env.NODE_ENV} mode.`);
-});
+async function startServer() {
+  await initializeRepository();
+  app.listen(PORT, () => {
+    console.log(`SmartStadium AI backend listening on port ${PORT} in ${env.NODE_ENV} mode.`);
+  });
+}
+
+if (env.NODE_ENV !== 'test') {
+  startServer();
+}

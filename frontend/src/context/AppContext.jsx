@@ -1,4 +1,4 @@
-import React, { createContext, useState, useEffect, useContext } from 'react';
+import React, { createContext, useState, useEffect, useContext, useCallback, useMemo } from 'react';
 
 const AppContext = createContext();
 
@@ -14,6 +14,13 @@ export const AppProvider = ({ children }) => {
   const [alerts, setAlerts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [dataStatus, setDataStatus] = useState('live');
+  const [authToken, setAuthToken] = useState(() => localStorage.getItem('smartstadium-auth-token') || '');
+  const [currentUser, setCurrentUser] = useState(() => {
+    const savedUser = localStorage.getItem('smartstadium-current-user');
+    return savedUser ? JSON.parse(savedUser) : null;
+  });
+  const [authError, setAuthError] = useState(null);
 
   // App Settings
   const [language, setLanguage] = useState('English');
@@ -36,40 +43,86 @@ export const AppProvider = ({ children }) => {
     { role: 'model', text: 'Hello! Welcome to FIFA World Cup 2026 SmartStadium AI. I can assist with translation, finding food stalls, lost & found items, navigating the stadium, and emergency pathways. How can I help you today?' }
   ]);
 
+  useEffect(() => {
+    if (authToken) {
+      localStorage.setItem('smartstadium-auth-token', authToken);
+    } else {
+      localStorage.removeItem('smartstadium-auth-token');
+    }
+  }, [authToken]);
+
+  useEffect(() => {
+    if (currentUser) {
+      localStorage.setItem('smartstadium-current-user', JSON.stringify(currentUser));
+    } else {
+      localStorage.removeItem('smartstadium-current-user');
+    }
+  }, [currentUser]);
+
+  const buildAuthHeaders = useCallback((includeBody = false) => {
+    const headers = includeBody ? { 'Content-Type': 'application/json' } : {};
+    if (authToken) {
+      headers.Authorization = `Bearer ${authToken}`;
+    }
+    return headers;
+  }, [authToken]);
+
+  const requestJson = useCallback(async (url, options = {}) => {
+    const response = await fetch(url, options);
+    const contentType = response.headers.get('content-type') || '';
+
+    if (!response.ok) {
+      const errorBody = contentType.includes('application/json')
+        ? await response.json()
+        : await response.text();
+
+      throw new Error(typeof errorBody === 'string' ? errorBody : errorBody?.error || 'Request failed');
+    }
+
+    return contentType.includes('application/json') ? response.json() : response.text();
+  }, []);
+
   // Initial Fetch Data
-  const fetchData = async (force = false) => {
+  const fetchData = useCallback(async (force = false) => {
     // Optimization: Skip fetching when document is not visible/active
     if (!force && document.visibilityState !== 'visible') {
       return;
     }
+
     try {
       if (force) setLoading(true);
-      const [crowdRes, foodRes, lfRes, sustainRes, alertsRes] = await Promise.all([
-        fetch(`${API_BASE}/stadium/crowd`).then(res => res.json()).catch(() => getMockCrowd()),
-        fetch(`${API_BASE}/stadium/food-stalls`).then(res => res.json()).catch(() => getMockFood()),
-        fetch(`${API_BASE}/stadium/lost-found`).then(res => res.json()).catch(() => getMockLostFound()),
-        fetch(`${API_BASE}/stadium/sustainability`).then(res => res.json()).catch(() => getMockSustainability()),
-        fetch(`${API_BASE}/stadium/alerts`).then(res => res.json()).catch(() => getMockAlerts())
+
+      const [crowdResult, foodResult, lfResult, sustainResult, alertsResult] = await Promise.allSettled([
+        requestJson(`${API_BASE}/stadium/crowd`),
+        requestJson(`${API_BASE}/stadium/food-stalls`),
+        requestJson(`${API_BASE}/stadium/lost-found`),
+        requestJson(`${API_BASE}/stadium/sustainability`),
+        requestJson(`${API_BASE}/stadium/alerts`)
       ]);
 
-      setCrowdSections(crowdRes);
-      setFoodStalls(foodRes);
-      setLostFound(lfRes);
-      setSustainability(sustainRes);
-      setAlerts(alertsRes);
-      setError(null);
+      const hasAnyFailure = crowdResult.status === 'rejected' || foodResult.status === 'rejected' || lfResult.status === 'rejected' || sustainResult.status === 'rejected' || alertsResult.status === 'rejected';
+
+      if (crowdResult.status === 'fulfilled') setCrowdSections(crowdResult.value);
+      if (foodResult.status === 'fulfilled') setFoodStalls(foodResult.value);
+      if (lfResult.status === 'fulfilled') setLostFound(lfResult.value);
+      if (sustainResult.status === 'fulfilled') setSustainability(sustainResult.value);
+      if (alertsResult.status === 'fulfilled') setAlerts(alertsResult.value);
+
+      if (hasAnyFailure) {
+        setDataStatus('degraded');
+        setError('Live backend is temporarily unavailable. Showing the latest known data.');
+      } else {
+        setDataStatus('live');
+        setError(null);
+      }
     } catch (err) {
-      console.error('API Error, falling back to mock state:', err);
-      // Fail-safe load mock data
-      setCrowdSections(getMockCrowd());
-      setFoodStalls(getMockFood());
-      setLostFound(getMockLostFound());
-      setSustainability(getMockSustainability());
-      setAlerts(getMockAlerts());
+      console.error('API Error during live refresh:', err);
+      setDataStatus('degraded');
+      setError('Live backend is temporarily unavailable. Showing the latest known data.');
     } finally {
       setLoading(false);
     }
-  };
+  }, [requestJson]);
 
   useEffect(() => {
     fetchData(true);
@@ -90,18 +143,58 @@ export const AppProvider = ({ children }) => {
     };
   }, []);
 
-  // Post new lost item
-  const reportLostFound = async (item) => {
+  const login = useCallback(async (email, password) => {
     try {
-      const res = await fetch(`${API_BASE}/stadium/lost-found`, {
+      const data = await requestJson(`${API_BASE.replace('/api', '')}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password })
+      });
+
+      setAuthToken(data.token);
+      setCurrentUser(data.user);
+      setAuthError(null);
+      return true;
+    } catch (e) {
+      setAuthError(e.message || 'Backend authentication unavailable');
+      return false;
+    }
+  }, [requestJson]);
+
+  const register = useCallback(async (payload) => {
+    try {
+      const data = await requestJson(`${API_BASE.replace('/api', '')}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      setAuthToken(data.token);
+      setCurrentUser(data.user);
+      setAuthError(null);
+      return true;
+    } catch (e) {
+      setAuthError(e.message || 'Backend authentication unavailable');
+      return false;
+    }
+  }, [requestJson]);
+
+  const logout = useCallback(() => {
+    setAuthToken('');
+    setCurrentUser(null);
+    setAuthError(null);
+  }, []);
+
+  // Post new lost item
+  const reportLostFound = useCallback(async (item) => {
+    try {
+      await requestJson(`${API_BASE}/stadium/lost-found`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(item)
       });
-      if (res.ok) {
-        fetchData(true);
-        return true;
-      }
+      await fetchData(true);
+      return true;
     } catch (e) {
       console.warn('Backend offline, saving locally to mock db');
     }
@@ -113,38 +206,32 @@ export const AppProvider = ({ children }) => {
     };
     setLostFound(prev => [newItem, ...prev]);
     return true;
-  };
+  }, [fetchData, requestJson]);
 
   // Match lost item using AI
-  const matchLostItem = async (description) => {
+  const matchLostItem = useCallback(async (description) => {
     try {
-      const res = await fetch(`${API_BASE}/ai/lost-found/match`, {
+      return await requestJson(`${API_BASE}/ai/lost-found/match`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ itemDescription: description })
       });
-      if (res.ok) return await res.json();
     } catch (e) {
       console.warn('Backend matching offline, running local mock matcher');
     }
     return runLocalMockMatcher(description);
-  };
+  }, [requestJson]);
 
   // Broadcast Organizer Emergency Alert - Authorized
-  const broadcastAlert = async (message, severity) => {
+  const broadcastAlert = useCallback(async (message, severity) => {
     try {
-      const res = await fetch(`${API_BASE}/stadium/alerts/broadcast`, {
+      await requestJson(`${API_BASE}/stadium/alerts/broadcast`, {
         method: 'POST',
-        headers: { 
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${ORGANIZER_API_KEY}`
-        },
+        headers: buildAuthHeaders(true),
         body: JSON.stringify({ message, severity })
       });
-      if (res.ok) {
-        fetchData(true);
-        return true;
-      }
+      await fetchData(true);
+      return true;
     } catch (e) {
       console.warn('Backend offline, broadcasting locally');
     }
@@ -157,38 +244,31 @@ export const AppProvider = ({ children }) => {
     };
     setAlerts(prev => [newAlert, ...prev]);
     return true;
-  };
+  }, [buildAuthHeaders, fetchData, requestJson]);
 
   // Clear Organizer alerts - Authorized
-  const clearAlerts = async () => {
+  const clearAlerts = useCallback(async () => {
     try {
-      await fetch(`${API_BASE}/stadium/alerts/clear`, { 
+      await requestJson(`${API_BASE}/stadium/alerts/clear`, {
         method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${ORGANIZER_API_KEY}`
-        }
+        headers: buildAuthHeaders(false)
       });
-      fetchData(true);
+      await fetchData(true);
     } catch (e) {
       setAlerts([]);
     }
-  };
+  }, [buildAuthHeaders, fetchData, requestJson]);
 
   // Update Section Occupancy from Organizer panel - Authorized
-  const updateSectionOccupancy = async (id, current) => {
+  const updateSectionOccupancy = useCallback(async (id, current) => {
     try {
-      const res = await fetch(`${API_BASE}/stadium/crowd/update`, {
+      await requestJson(`${API_BASE}/stadium/crowd/update`, {
         method: 'POST',
-        headers: { 
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${ORGANIZER_API_KEY}`
-        },
+        headers: buildAuthHeaders(true),
         body: JSON.stringify({ id, current })
       });
-      if (res.ok) {
-        fetchData(false);
-        return true;
-      }
+      await fetchData(false);
+      return true;
     } catch (e) {
       // Local fallback
       setCrowdSections(prev => prev.map(s => {
@@ -205,15 +285,15 @@ export const AppProvider = ({ children }) => {
       }));
     }
     return true;
-  };
+  }, [buildAuthHeaders, fetchData, requestJson]);
 
   // Post AI Chat Query
-  const sendChatMessage = async (msgText) => {
+  const sendChatMessage = useCallback(async (msgText) => {
     const userMsg = { role: 'user', text: msgText };
     setChatHistory(prev => [...prev, userMsg]);
 
     try {
-      const res = await fetch(`${API_BASE}/ai/chat`, {
+      const data = await requestJson(`${API_BASE}/ai/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -223,11 +303,8 @@ export const AppProvider = ({ children }) => {
         })
       });
 
-      if (res.ok) {
-        const data = await res.json();
-        setChatHistory(prev => [...prev, { role: 'model', text: data.reply }]);
-        return data.reply;
-      }
+      setChatHistory(prev => [...prev, { role: 'model', text: data.reply }]);
+      return data.reply;
     } catch (e) {
       console.warn('AI Chat server error, using client simulation');
     }
@@ -236,35 +313,44 @@ export const AppProvider = ({ children }) => {
     const replyText = runLocalMockChatEngine(msgText, language, crowdSections, foodStalls, alerts, lostFound, sustainability);
     setChatHistory(prev => [...prev, { role: 'model', text: replyText }]);
     return replyText;
-  };
+  }, [alerts, chatHistory, crowdSections, foodStalls, language, lostFound, requestJson, sustainability]);
+
+  const providerValue = useMemo(() => ({
+    activeTab,
+    setActiveTab,
+    crowdSections,
+    foodStalls,
+    lostFound,
+    sustainability,
+    alerts,
+    loading,
+    error,
+    dataStatus,
+    language,
+    setLanguage,
+    accessibilityMode,
+    setAccessibilityMode,
+    navRoute,
+    setNavRoute,
+    chatHistory,
+    setChatHistory,
+    authToken,
+    currentUser,
+    authError,
+    login,
+    register,
+    logout,
+    reportLostFound,
+    matchLostItem,
+    broadcastAlert,
+    clearAlerts,
+    updateSectionOccupancy,
+    sendChatMessage,
+    refreshData: fetchData
+  }), [activeTab, alerts, authError, authToken, broadcastAlert, chatHistory, clearAlerts, crowdSections, currentUser, dataStatus, error, fetchData, foodStalls, language, loading, login, logout, lostFound, matchLostItem, navRoute, accessibilityMode, register, reportLostFound, sendChatMessage, setActiveTab, setAccessibilityMode, setChatHistory, setLanguage, setNavRoute, sustainability, updateSectionOccupancy]);
 
   return (
-    <AppContext.Provider value={{
-      activeTab,
-      setActiveTab,
-      crowdSections,
-      foodStalls,
-      lostFound,
-      sustainability,
-      alerts,
-      loading,
-      error,
-      language,
-      setLanguage,
-      accessibilityMode,
-      setAccessibilityMode,
-      navRoute,
-      setNavRoute,
-      chatHistory,
-      setChatHistory,
-      reportLostFound,
-      matchLostItem,
-      broadcastAlert,
-      clearAlerts,
-      updateSectionOccupancy,
-      sendChatMessage,
-      refreshData: fetchData
-    }}>
+    <AppContext.Provider value={providerValue}>
       {children}
     </AppContext.Provider>
   );
