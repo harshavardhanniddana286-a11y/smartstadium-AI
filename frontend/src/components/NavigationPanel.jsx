@@ -3,13 +3,14 @@ import { useApp } from '../context/useApp.js';
 import { Compass, Accessibility, ShieldCheck, Flame, AlertCircle } from 'lucide-react';
 
 const NavigationPanel = () => {
-  const { navRoute, setNavRoute, crowdSections } = useApp();
+  const { navRoute, setNavRoute, crowdSections, facilityRoute, setFacilityRoute } = useApp();
 
   const handleStartChange = (e) => {
     setNavRoute(prev => ({ ...prev, startGate: e.target.value }));
   };
 
   const handleDestChange = (e) => {
+    setFacilityRoute(null);
     setNavRoute(prev => ({ ...prev, destination: e.target.value }));
   };
 
@@ -23,6 +24,13 @@ const NavigationPanel = () => {
   // Generate customized turn-by-turn text instructions based on selection
   const getDirections = () => {
     const start = navRoute.startGate;
+    if (facilityRoute) {
+      return [
+        { text: `Enter through ${start} and follow the highlighted facility route.`, detail: 'The map is showing the shortest marked concourse connection.' },
+        { text: `Continue to ${facilityRoute.name}.`, detail: facilityRoute.detail },
+        { text: 'Follow venue signs and staff directions if crowd conditions change.', detail: 'Use the map colour key to identify the facility marker.' }
+      ];
+    }
     const dest = selectedSection.name || 'Target Section';
     const density = selectedSection.density || 0;
 
@@ -87,6 +95,15 @@ const NavigationPanel = () => {
         AI Pathfinding
       </h2>
       <p className="text-xs text-slate-400 mb-4">Select optimal entry and routing modes</p>
+
+      {facilityRoute && (
+        <div className="mb-4 p-3 rounded-xl bg-[#00F2FE]/10 border border-[#00F2FE]/30 text-xs">
+          <div className="flex items-center justify-between gap-3">
+            <div><p className="font-bold text-[#00F2FE]">Facility route: {facilityRoute.name}</p><p className="text-slate-400 mt-1">{facilityRoute.detail}</p></div>
+            <button type="button" onClick={() => setFacilityRoute(null)} className="text-[10px] text-slate-300 hover:text-white underline">Clear</button>
+          </div>
+        </div>
+      )}
 
       {/* Selectors */}
       <div className="grid grid-cols-2 gap-3 mb-4">

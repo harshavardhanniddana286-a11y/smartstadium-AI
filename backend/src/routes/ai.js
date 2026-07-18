@@ -1,6 +1,7 @@
 import { Router } from 'express';
-import { validate, chatSchema, matchSchema } from '../middleware/validator.js';
+import { validate, chatSchema, matchSchema, seatRecommendationSchema } from '../middleware/validator.js';
 import { chatWithAI, matchLostFoundWithAI } from '../services/geminiService.js';
+import { recommendSeats } from '../services/stadiumRepository.js';
 
 const router = Router();
 
@@ -21,6 +22,14 @@ router.post('/lost-found/match', validate(matchSchema), async (req, res, next) =
     const { itemDescription } = req.body;
     const matches = await matchLostFoundWithAI(itemDescription);
     res.json(matches);
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/seat-recommendations', validate(seatRecommendationSchema), async (req, res, next) => {
+  try {
+    res.json(await recommendSeats(req.body));
   } catch (error) {
     next(error);
   }

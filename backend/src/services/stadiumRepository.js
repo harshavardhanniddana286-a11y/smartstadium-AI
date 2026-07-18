@@ -123,3 +123,36 @@ export async function clearAlerts() {
   await EmergencyAlert.updateMany({}, { $set: { active: false } });
   return true;
 }
+
+export async function recommendSeats({ groupSize, priority, needsAccessibility, preferredSectionId }) {
+  const sections = await getCrowdSections();
+  const preferredSection = sections.find((section) => section.id === preferredSectionId);
+  const candidates = sections
+    .filter((section) => !needsAccessibility || section.type === 'Accessibility Friendly')
+    .map((section) => {
+      const remainingSeats = Math.max(section.capacity - section.current, 0);
+      const availabilityScore = Math.min(100, Math.round((remainingSeats / section.capacity) * 100));
+      const crowdScore = Math.max(0, 100 - section.density);
+      const viewScore = section.id === 'sec-c' || section.id === 'sec-d' ? 95 : 82;
+      const accessibilityScore = section.type === 'Accessibility Friendly' ? 100 : 55;
+      const priorityScore = priority === 'view' ? viewScore : priority === 'crowd' ? crowdScore : priority === 'accessibility' ? accessibilityScore : Math.round((crowdScore * 0.45) + (availabilityScore * 0.35) + (viewScore * 0.2));
+      const preferenceBonus = preferredSection?.id === section.id ? 15 : 0;
+      return { section, remainingSeats, score: Math.min(100, priorityScore + preferenceBonus) };
+    })
+    .filter(({ remainingSeats }) => remainingSeats >= groupSize)
+    .sort((a, b) => b.score - a.score || b.remainingSeats - a.remainingSeats);
+
+  const format = ({ section, remainingSeats, score }) => ({
+    sectionId: section.id,
+    sectionName: section.name,
+    seatZone: section.type === 'Accessibility Friendly' ? 'Accessible seating zone near the main concourse' : 'Side-block seats with clear aisle access',
+    currentDensity: section.density,
+    currentStatus: section.status,
+    remainingSeats,
+    score,
+    accessibilityFriendly: section.type === 'Accessibility Friendly'
+  });
+  const best = candidates[0];
+  if (!best) return { recommendation: null, alternatives: [], message: needsAccessibility ? 'No accessibility-friendly section currently has enough available seats for this group.' : 'No section currently has enough available seats for this group.' };
+  return { recommendation: format(best), alternatives: candidates.slice(1, 3).map(format), message: `Best match for ${groupSize} ${groupSize === 1 ? 'seat' : 'seats'} based on ${priority} priority.` };
+}

@@ -66,3 +66,10 @@ export const chatSchema = z.object({
 export const matchSchema = z.object({
   itemDescription: z.string().min(3, 'Item description must be at least 3 characters').max(200)
 });
+
+export const seatRecommendationSchema = z.object({
+  groupSize: z.number().int().min(1).max(20).default(1),
+  priority: z.enum(['balanced', 'view', 'crowd', 'accessibility']).default('balanced'),
+  needsAccessibility: z.boolean().default(false),
+  preferredSectionId: z.string().min(1).optional()
+});

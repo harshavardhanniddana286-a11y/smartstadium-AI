@@ -37,6 +37,16 @@ const VoiceAssistant = () => {
     }
   }, [language]);
 
+  const handleSend = useCallback(async (textToSend) => {
+    const message = textToSend || inputText;
+    if (!message.trim()) return;
+
+    setInputText('');
+    setChatLoading(true);
+    await sendChatMessage(message);
+    setChatLoading(false);
+  }, [inputText, sendChatMessage]);
+
   useEffect(() => {
     if (!SpeechRecognition) {
       return;
@@ -99,17 +109,9 @@ const VoiceAssistant = () => {
     }
   };
 
-  const handleSend = useCallback(async (textToSend) => {
-    const message = textToSend || inputText;
-    if (!message.trim()) return;
-
-    setInputText('');
-    setChatLoading(true);
-    await sendChatMessage(message);
-    setChatLoading(false);
-  }, [inputText, sendChatMessage]);
 
   return (
+
     <div className="glass-panel rounded-2xl p-6 flex flex-col h-[520px] border border-slate-800 relative overflow-hidden">
       {/* Header */}
       <div className="flex justify-between items-center pb-4 border-b border-slate-800/80 mb-4">

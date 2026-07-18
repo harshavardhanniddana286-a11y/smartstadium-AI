@@ -36,6 +36,7 @@ export const AppProvider = ({ children }) => {
     pathPoints: [],
     mode: 'safe' // 'safe' (avoid crowd) | 'fastest' | 'accessibility'
   });
+  const [facilityRoute, setFacilityRoute] = useState(null);
 
   // Chat History State
   const [chatHistory, setChatHistory] = useState([
@@ -221,6 +222,14 @@ export const AppProvider = ({ children }) => {
     return runLocalMockMatcher(description);
   }, [requestJson]);
 
+  const recommendSeats = useCallback(async (preferences) => {
+    const response = await requestJson(`${API_BASE}/ai/seat-recommendations`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(preferences)
+    });
+    return response;
+  }, [requestJson]);
   // Broadcast Organizer Emergency Alert - Authorized
   const broadcastAlert = useCallback(async (message, severity) => {
     try {
@@ -333,6 +342,8 @@ export const AppProvider = ({ children }) => {
     setAccessibilityMode,
     navRoute,
     setNavRoute,
+    facilityRoute,
+    setFacilityRoute,
     chatHistory,
     setChatHistory,
     authToken,
@@ -343,12 +354,13 @@ export const AppProvider = ({ children }) => {
     logout,
     reportLostFound,
     matchLostItem,
+    recommendSeats,
     broadcastAlert,
     clearAlerts,
     updateSectionOccupancy,
     sendChatMessage,
     refreshData: fetchData
-  }), [activeTab, alerts, authError, authToken, broadcastAlert, chatHistory, clearAlerts, crowdSections, currentUser, dataStatus, error, fetchData, foodStalls, language, loading, login, logout, lostFound, matchLostItem, navRoute, accessibilityMode, register, reportLostFound, sendChatMessage, setActiveTab, setAccessibilityMode, setChatHistory, setLanguage, setNavRoute, sustainability, updateSectionOccupancy]);
+  }), [activeTab, alerts, authError, authToken, broadcastAlert, chatHistory, clearAlerts, crowdSections, currentUser, dataStatus, error, facilityRoute, fetchData, foodStalls, language, loading, login, logout, lostFound, matchLostItem, navRoute, recommendSeats, accessibilityMode, register, reportLostFound, sendChatMessage, setActiveTab, setAccessibilityMode, setChatHistory, setLanguage, setNavRoute, sustainability, updateSectionOccupancy]);
 
   return (
     <AppContext.Provider value={providerValue}>

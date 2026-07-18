@@ -93,6 +93,19 @@ describe('Auth API regression tests', () => {
     expect(response.body[0]).toHaveProperty('name');
   });
 
+  it('returns a seat recommendation from live crowd data', async () => {
+    const response = await request(app)
+      .post('/api/ai/seat-recommendations')
+      .send({ groupSize: 3, priority: 'crowd', needsAccessibility: false })
+      .expect(200);
+
+    expect(response.body.recommendation).toMatchObject({
+      sectionId: expect.any(String),
+      sectionName: expect.any(String),
+      remainingSeats: expect.any(Number)
+    });
+    expect(response.body.alternatives).toHaveLength(2);
+  });
   it('requires a valid JWT for protected stadium writes', async () => {
     const response = await request(app)
       .post('/api/stadium/crowd/update')

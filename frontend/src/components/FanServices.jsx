@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/useApp.js';
-import { Utensils, Search, HelpCircle, Leaf, Clock, Plus } from 'lucide-react';
+import { Utensils, Search, HelpCircle, Leaf, Clock, Plus, Armchair } from 'lucide-react';
 
 const FanServices = () => {
-  const { foodStalls, reportLostFound, matchLostItem } = useApp();
+  const { crowdSections, foodStalls, reportLostFound, matchLostItem, recommendSeats } = useApp();
   const [activeSubTab, setActiveSubTab] = useState('food'); // 'food' | 'lostfound'
   
   // Lost item form states
@@ -18,6 +18,23 @@ const FanServices = () => {
   const [aiMatches, setAiMatches] = useState([]);
   const [isMatching, setIsMatching] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState(false);
+  const [seatPreferences, setSeatPreferences] = useState({ groupSize: 1, priority: 'balanced', needsAccessibility: false, preferredSectionId: '' });
+  const [seatResult, setSeatResult] = useState(null);
+  const [seatError, setSeatError] = useState('');
+  const [isRecommending, setIsRecommending] = useState(false);
+
+  const handleSeatRecommendation = async (event) => {
+    event.preventDefault();
+    setIsRecommending(true);
+    setSeatError('');
+    try {
+      setSeatResult(await recommendSeats({ ...seatPreferences, groupSize: Number(seatPreferences.groupSize), preferredSectionId: seatPreferences.preferredSectionId || undefined }));
+    } catch (error) {
+      setSeatError(error.message || 'Seat recommendations are temporarily unavailable.');
+    } finally {
+      setIsRecommending(false);
+    }
+  };
 
   const handleLostSubmit = async (e) => {
     e.preventDefault();
@@ -79,11 +96,44 @@ const FanServices = () => {
         >
           <HelpCircle size={16} /> AI Lost & Found
         </button>
+        <button
+          onClick={() => setActiveSubTab('seats')}
+          className={`flex-1 pb-2 text-sm font-bold flex items-center justify-center gap-2 transition ${activeSubTab === 'seats' ? 'text-[#00F2FE] border-b-2 border-[#00F2FE]' : 'text-slate-400 hover:text-slate-200'}`}
+        >
+          <Armchair size={16} /> Seat Finder
+        </button>
       </div>
 
       {/* Content wrapper */}
       <div className="flex-1 overflow-y-auto pr-1">
         
+        {activeSubTab === 'seats' && (
+          <form onSubmit={handleSeatRecommendation} className="space-y-4">
+            <div>
+              <h3 className="text-sm font-bold text-slate-200">AI Seat Recommendation</h3>
+              <p className="text-xs text-slate-400 mt-1">Find the best available stadium section using live crowd density and your preferences.</p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="text-xs text-slate-300">Group size
+                <input type="number" min="1" max="20" required value={seatPreferences.groupSize} onChange={(event) => setSeatPreferences({ ...seatPreferences, groupSize: event.target.value })} className="mt-1 w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-slate-100 outline-none" />
+              </label>
+              <label className="text-xs text-slate-300">Priority
+                <select value={seatPreferences.priority} onChange={(event) => setSeatPreferences({ ...seatPreferences, priority: event.target.value })} className="mt-1 w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-slate-100 outline-none">
+                  <option value="balanced">Balanced</option><option value="view">Best view</option><option value="crowd">Lowest crowd</option><option value="accessibility">Accessibility</option>
+                </select>
+              </label>
+              <label className="text-xs text-slate-300">Preferred section (optional)
+                <select value={seatPreferences.preferredSectionId} onChange={(event) => setSeatPreferences({ ...seatPreferences, preferredSectionId: event.target.value })} className="mt-1 w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-slate-100 outline-none">
+                  <option value="">No preference</option>{crowdSections.map((section) => <option key={section.id} value={section.id}>{section.name}</option>)}
+                </select>
+              </label>
+              <label className="flex items-end gap-2 text-xs text-slate-300 pb-2"><input type="checkbox" checked={seatPreferences.needsAccessibility} onChange={(event) => setSeatPreferences({ ...seatPreferences, needsAccessibility: event.target.checked })} /> Accessible seating required</label>
+            </div>
+            <button type="submit" disabled={isRecommending} className="w-full py-2.5 rounded-lg bg-gradient-to-r from-[#00F2FE] to-[#00C6FF] text-slate-950 font-bold text-xs">{isRecommending ? 'Finding seats...' : 'Get Recommendation'}</button>
+            {seatError && <p role="alert" className="text-xs text-red-400">{seatError}</p>}
+            {seatResult && <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-4 text-xs space-y-2"><p className="text-[#00F2FE] font-bold">{seatResult.message}</p>{seatResult.recommendation ? <><p className="text-slate-100 font-bold">{seatResult.recommendation.sectionName}</p><p className="text-slate-400">{seatResult.recommendation.seatZone} · {seatResult.recommendation.currentDensity}% occupied · {seatResult.recommendation.remainingSeats.toLocaleString()} seats available</p></> : <p className="text-amber-300">No suitable seats are currently available.</p>}</div>}
+          </form>
+        )}
         {/* FOOD STALL TAB */}
         {activeSubTab === 'food' && (
           <div className="space-y-3">
