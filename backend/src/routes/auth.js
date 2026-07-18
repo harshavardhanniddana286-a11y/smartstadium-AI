@@ -21,6 +21,13 @@ const createToken = (user) => jwt.sign(
   { expiresIn: env.JWT_EXPIRES_IN }
 );
 
+const serializeUser = (user) => ({
+  id: user._id || user.id,
+  name: user.name,
+  email: user.email,
+  role: user.role
+});
+
 const getUserByEmail = async (email) => {
   if (isMongoReady()) {
     return User.findOne({ email });
@@ -67,12 +74,7 @@ router.post('/register', validate(authRegisterSchema), async (req, res, next) =>
     const token = createToken(user);
     res.status(201).json({
       token,
-      user: {
-        id: user._id || user.id,
-        name: user.name,
-        email: user.email,
-        role: user.role
-      }
+      user: serializeUser(user)
     });
   } catch (error) {
     next(error);
@@ -97,12 +99,7 @@ router.post('/login', validate(authLoginSchema), async (req, res, next) => {
     const token = createToken(user);
     res.json({
       token,
-      user: {
-        id: user._id || user.id,
-        name: user.name,
-        email: user.email,
-        role: user.role
-      }
+      user: serializeUser(user)
     });
   } catch (error) {
     next(error);

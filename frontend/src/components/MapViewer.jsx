@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { useApp } from '../context/AppContext';
-import { Navigation, Users, ShieldAlert, Award, Compass, Eye } from 'lucide-react';
+import { useApp } from '../context/useApp.js';
+import { Compass, AlertCircle } from 'lucide-react';
 
 const MapViewer = () => {
   const { crowdSections, navRoute, setNavRoute, alerts } = useApp();
@@ -241,7 +241,7 @@ const MapViewer = () => {
                   <span className="text-right text-[#00F2FE] font-bold">{s.density}%</span>
                 </div>
                 <div className="mt-2 text-[10px] text-indigo-300 flex items-center gap-1 font-semibold">
-                  <Eye size={11} /> Click to set as Destination
+                  <Compass size={11} /> Click to set as Destination
                 </div>
               </div>
             ))}
@@ -251,7 +251,7 @@ const MapViewer = () => {
         {/* Emergency Alert indicator */}
         {activeAlert && mapMode !== 'evacuation' && (
           <div className="absolute bottom-2 right-2 bg-red-600/90 border border-red-500 p-2 rounded-lg text-slate-100 text-[10px] flex items-center gap-2 cursor-pointer glow-red animate-pulse" onClick={() => setMapMode('evacuation')}>
-            <ShieldAlert size={14} />
+            <AlertCircle size={14} />
             <span className="font-bold">EVACUATION ROUTES ACTIVE</span>
           </div>
         )}
@@ -274,7 +274,7 @@ const MapViewer = () => {
           </div>
         </div>
         <div className="text-[#00F2FE] font-semibold flex items-center gap-1">
-          <Navigation size={12} className="animate-bounce" />
+          <Compass size={12} className="animate-bounce" />
           <span>Interactive Map 2.0</span>
         </div>
       </div>

@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { useApp } from '../context/AppContext';
-import { Utensils, Search, PackageOpen, HelpCircle, Leaf, Clock, Plus, Tag } from 'lucide-react';
+import { useApp } from '../context/useApp.js';
+import { Utensils, Search, HelpCircle, Leaf, Clock, Plus } from 'lucide-react';
 
 const FanServices = () => {
-  const { foodStalls, lostFound, reportLostFound, matchLostItem } = useApp();
+  const { foodStalls, reportLostFound, matchLostItem } = useApp();
   const [activeSubTab, setActiveSubTab] = useState('food'); // 'food' | 'lostfound'
   
   // Lost item form states
@@ -218,7 +218,7 @@ const FanServices = () => {
             {aiMatches.length > 0 && (
               <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-4 animate-fade-in">
                 <h4 className="text-xs font-bold text-[#00F2FE] mb-2 uppercase tracking-wide flex items-center gap-1.5">
-                  <PackageOpen size={14} />
+                  <Search size={14} />
                   AI Matching Analysis
                 </h4>
                 <div className="space-y-2 max-h-[140px] overflow-y-auto">

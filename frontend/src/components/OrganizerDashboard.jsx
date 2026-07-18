@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useApp } from '../context/AppContext';
+import { useApp } from '../context/useApp.js';
 import { ShieldAlert, Users, Trash2, Radio, BellRing, Settings } from 'lucide-react';
 
 const OrganizerDashboard = () => {

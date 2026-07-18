@@ -1,5 +1,5 @@
 import React, { Suspense } from 'react';
-import { useApp } from './context/AppContext';
+import { useApp } from './context/useApp.js';
 import { Eye, ShieldAlert, Calendar, Users, MapPin, CheckCircle2 } from 'lucide-react';
 import AuthPanel from './components/AuthPanel';
 

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useApp } from '../context/AppContext';
+import { useApp } from '../context/useApp.js';
 import { LogIn, UserPlus, ShieldAlert } from 'lucide-react';
 
 const AuthPanel = () => {

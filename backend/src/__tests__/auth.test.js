@@ -15,6 +15,14 @@ beforeEach(() => {
 });
 
 describe('Auth API regression tests', () => {
+  it('serves the health endpoint successfully', async () => {
+    const response = await request(app)
+      .get('/health')
+      .expect(200);
+
+    expect(response.body.status).toBe('OK');
+  });
+
   it('registers a user and returns a JWT token', async () => {
     const response = await request(app)
       .post('/api/auth/register')
@@ -24,6 +32,20 @@ describe('Auth API regression tests', () => {
     expect(response.body.token).toBeTruthy();
     expect(response.body.user.email).toBe(baseUser.email);
     expect(response.body.user.role).toBe(baseUser.role);
+  });
+
+  it('prevents duplicate registration for an existing email', async () => {
+    await request(app)
+      .post('/api/auth/register')
+      .send(baseUser)
+      .expect(201);
+
+    const response = await request(app)
+      .post('/api/auth/register')
+      .send(baseUser)
+      .expect(409);
+
+    expect(response.body.error).toBe('User with this email already exists');
   });
 
   it('logs in an existing user and returns the same user payload', async () => {

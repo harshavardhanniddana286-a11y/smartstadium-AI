@@ -1,9 +1,9 @@
 import React from 'react';
-import { useApp } from '../context/AppContext';
+import { useApp } from '../context/useApp.js';
 import { Compass, Accessibility, ShieldCheck, Flame, AlertCircle } from 'lucide-react';
 
 const NavigationPanel = () => {
-  const { navRoute, setNavRoute, crowdSections, alerts } = useApp();
+  const { navRoute, setNavRoute, crowdSections } = useApp();
 
   const handleStartChange = (e) => {
     setNavRoute(prev => ({ ...prev, startGate: e.target.value }));
@@ -19,7 +19,6 @@ const NavigationPanel = () => {
 
   // Get active selected section info
   const selectedSection = crowdSections.find(s => s.id === navRoute.destination) || {};
-  const activeAlert = alerts.length > 0;
 
   // Generate customized turn-by-turn text instructions based on selection
   const getDirections = () => {

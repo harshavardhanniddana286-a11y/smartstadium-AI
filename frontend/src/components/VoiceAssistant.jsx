@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { useApp } from '../context/AppContext';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { useApp } from '../context/useApp.js';
 import { Mic, MicOff, Send, Volume2, VolumeX, Languages, Sparkles } from 'lucide-react';
 
 const LANGUAGES_LIST = [
@@ -22,53 +22,51 @@ const VoiceAssistant = () => {
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   const recognitionRef = useRef(null);
 
-  useEffect(() => {
-    if (SpeechRecognition) {
-      const recognition = new SpeechRecognition();
-      recognition.continuous = false;
-      recognition.interimResults = false;
-      recognition.lang = getLangCode(language);
-
-      recognition.onstart = () => setIsListening(true);
-      recognition.onend = () => setIsListening(false);
-      
-      recognition.onresult = (event) => {
-        const transcript = event.results[0][0].transcript;
-        setInputText(transcript);
-        handleSend(transcript);
-      };
-
-      recognitionRef.current = recognition;
-    }
-  }, [language]);
-
-  useEffect(() => {
-    // Scroll chat to bottom on new messages
-    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-    
-    // Play voice for last message if it's from AI and not muted
-    const lastMsg = chatHistory[chatHistory.length - 1];
-    if (lastMsg && lastMsg.role === 'model' && !isMuted) {
-      speakText(lastMsg.text);
-    }
-  }, [chatHistory]);
-
-  const speakText = (text) => {
+  const speakText = useCallback((text) => {
     if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel(); // stop current speak
-      // Strip markdown tags for cleaner audio
-      const cleanText = text.replace(/[*#`_\-]/g, '');
+      window.speechSynthesis.cancel();
+      const cleanText = text.replace(/[*#`_-]/g, '');
       const utterance = new SpeechSynthesisUtterance(cleanText);
-      
-      // Attempt to pick a voice matching the target language
+
       const voices = window.speechSynthesis.getVoices();
       const code = getLangCode(language).split('-')[0];
-      const matchedVoice = voices.find(v => v.lang.startsWith(code));
+      const matchedVoice = voices.find((voice) => voice.lang.startsWith(code));
       if (matchedVoice) utterance.voice = matchedVoice;
 
       window.speechSynthesis.speak(utterance);
     }
-  };
+  }, [language]);
+
+  useEffect(() => {
+    if (!SpeechRecognition) {
+      return;
+    }
+
+    const recognition = new SpeechRecognition();
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    recognition.lang = getLangCode(language);
+
+    recognition.onstart = () => setIsListening(true);
+    recognition.onend = () => setIsListening(false);
+
+    recognition.onresult = (event) => {
+      const transcript = event.results[0][0].transcript;
+      setInputText(transcript);
+      handleSend(transcript);
+    };
+
+    recognitionRef.current = recognition;
+  }, [SpeechRecognition, language, handleSend]);
+
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+
+    const lastMsg = chatHistory[chatHistory.length - 1];
+    if (lastMsg && lastMsg.role === 'model' && !isMuted) {
+      speakText(lastMsg.text);
+    }
+  }, [chatHistory, isMuted, speakText]);
 
   const getLangCode = (lang) => {
     const codes = {
@@ -101,7 +99,7 @@ const VoiceAssistant = () => {
     }
   };
 
-  const handleSend = async (textToSend) => {
+  const handleSend = useCallback(async (textToSend) => {
     const message = textToSend || inputText;
     if (!message.trim()) return;
 
@@ -109,7 +107,7 @@ const VoiceAssistant = () => {
     setChatLoading(true);
     await sendChatMessage(message);
     setChatLoading(false);
-  };
+  }, [inputText, sendChatMessage]);
 
   return (
     <div className="glass-panel rounded-2xl p-6 flex flex-col h-[520px] border border-slate-800 relative overflow-hidden">

@@ -1,0 +1,110 @@
+export function runLocalMockMatcher(description) {
+  const desc = description.toLowerCase();
+  const foundItems = getMockLostFound().filter((item) => item.status === 'Found' || item.status === 'Unclaimed');
+
+  const matches = foundItems
+    .map((item) => {
+      let confidence = 0;
+      let reason = 'No clear match';
+      const itemTitle = item.item.toLowerCase();
+      const itemDesc = item.description.toLowerCase();
+
+      if (desc.includes('iphone') || desc.includes('phone') || desc.includes('mobile')) {
+        if (itemTitle.includes('iphone') || itemDesc.includes('iphone') || itemTitle.includes('electronics')) {
+          confidence = 85;
+          reason = 'Matches mobile device category';
+        }
+      } else if (desc.includes('wallet') || desc.includes('card') || desc.includes('cash')) {
+        if (itemTitle.includes('wallet') || itemDesc.includes('wallet')) {
+          confidence = 90;
+          reason = 'Matches wallet keywords';
+        }
+      } else if (desc.includes('ball') || desc.includes('football') || desc.includes('soccer')) {
+        if (itemTitle.includes('ball') || itemDesc.includes('ball')) {
+          confidence = 95;
+          reason = 'Matches FIFA souvenir ball';
+        }
+      }
+
+      return {
+        id: item.id,
+        item: item.item,
+        location: item.location,
+        status: item.status,
+        matchConfidence: confidence,
+        matchReason: reason
+      };
+    })
+    .filter((match) => match.matchConfidence > 0);
+
+  return matches.length > 0
+    ? matches
+    : [{ item: 'No exact match found in database yet', matchConfidence: 0, matchReason: 'Our volunteers are searching the stadium.' }];
+}
+
+export function runLocalMockChatEngine(message, language, crowd, food, alerts, lostItems, sustainability) {
+  const msg = message.toLowerCase();
+  const alertStr = alerts.filter((alert) => alert.active).map((alert) => `⚠️ ${alert.message}`).join('\n');
+  const alertPrefix = alertStr ? `CURRENT STADIUM ALERT:\n${alertStr}\n\n` : '';
+
+  let reply = '';
+
+  if (msg.includes('navigate') || msg.includes('route') || msg.includes('map') || msg.includes('get to')) {
+    reply = `${alertPrefix}**Stadium Navigation Guide:**
+- **General Route**: We recommend taking the **East Stand pathway** right now. The North Stand Fan Zone is currently experiencing heavy congestion (${crowd.find((section) => section.id === 'sec-c')?.density || 95}% capacity).
+- **Accessibility Route**: If you are traveling with physical/visual assistance, use the **Lower West Stand Route (Gate 4)**. It features zero-step access, ramps, tactile flooring, and audio beacons.
+- **Evacuation/Safety**: In case of alert, follow the illuminated green exit signs toward Gates 4 and 6.`;
+  } else if (msg.includes('crowd') || msg.includes('congest') || msg.includes('heatmap') || msg.includes('dense')) {
+    const denseSect = crowd.find((section) => section.density > 80) || { name: 'North Stand', density: 95 };
+    reply = `Stadium Crowd Update:
+- **Congested Area**: The **${denseSect.name}** is highly congested at **${denseSect.density}% occupancy**. We advise delaying entry to this area or taking alternate lateral walkways.
+- **Comfortable Zone**: The **South Stand (Family Zone)** is at just **${crowd.find((section) => section.id === 'sec-d')?.density || 40}% capacity** and is perfect for relaxed moving.`;
+  } else if (msg.includes('food') || msg.includes('eat') || msg.includes('hungry') || msg.includes('stall') || msg.includes('wait')) {
+    const minWaitStall = food.reduce(
+      (min, stall) => (stall.waitTime < min.waitTime ? stall : min),
+      food[0] || { name: 'Green Goal Bowls', waitTime: 5 }
+    );
+    reply = `Food & Dining Insights:
+- **Fastest Option**: **${minWaitStall.name}** has only a **${minWaitStall.waitTime}-minute wait time**.
+- **Most Eco-Friendly**: **Green Goal Bowls** has a **98% Green Sustainability Score**! They serve delicious plant-based food and use zero single-use plastics.
+- **Popular Treat**: **Al-Daayen Shawarma** (Chicken Shawarma, 22m wait).`;
+  } else if (msg.includes('lost') || msg.includes('found') || msg.includes('wallet') || msg.includes('ball') || msg.includes('phone')) {
+    reply = `Lost & Found Assistant:
+I can help search our database. I see a couple of items registered recently:
+1. A **Black leather wallet** reported near the West Stand (Unclaimed).
+2. A **Signed FIFA World Cup 2026 Match Ball** (Unclaimed).
+3. An **iPhone 15 Pro Max** found by a volunteer at the Food Court (Claimable at Gate 1 office).
+
+If you lost something else, type "Lost: [Item description]" and I will file it and alert volunteers!`;
+  } else if (msg.includes('sustain') || msg.includes('solar') || msg.includes('energy') || msg.includes('waste')) {
+    reply = `🏟️ **Sustainability Stats (Lusail Stadium 2026)**:
+- **Clean Energy**: **${sustainability?.solarContribution || 38}%** of the stadium's real-time electricity is generated by our rooftop solar array.
+- **Water Saved**: **${(sustainability?.waterSaved || 28000).toLocaleString()} Liters** of gray water recycled today for cooling and lawns.
+- **Waste Recycling**: **${sustainability?.wasteComposted || 450}kg** composted, **${sustainability?.wasteRecycled || 320}kg** recycled. Only **${sustainability?.wasteLandfill || 80}kg** landfill waste (Eco Score: 89%).`;
+  } else {
+    reply = `Welcome to **SmartStadium AI**! 🏆
+
+How can I help you today?
+- Ask me for **stadium navigation** or **accessibility routes**.
+- Check **live crowd congestion** sections.
+- Get **food stall wait times** and green scores.
+- Register or search for **lost items**.
+- Check stadium **sustainability metrics** and active operations logs.
+
+*Note: You are currently chatting with SmartStadium AI. Support is available in over 50 languages. Please let me know if you would like me to translate.*`;
+  }
+
+  if (language && language !== 'English') {
+    reply = `*[Translated to ${language}]*\n\n` + reply + `\n\n*(This translation is simulated. In production, the Gemini API translates all responses natively.)*`;
+  }
+
+  return reply;
+}
+
+function getMockLostFound() {
+  return [
+    { id: 'lf-1', item: 'Black leather wallet', category: 'Valuables', description: 'Has cards and ID under the name Harsh. Lost around Section B.', reporterType: 'fan', contact: 'harsh@example.com', location: 'Section B Stand', status: 'Unclaimed', timestamp: new Date(Date.now() - 3600000).toISOString() },
+    { id: 'lf-2', item: 'Signed FIFA World Cup 2026 Match Ball', category: 'Memorabilia', description: 'Official ball signed by Lionel Messi. Left behind on a seat in Section C.', reporterType: 'fan', contact: 'fan123@example.com', location: 'Section C Row 14', status: 'Unclaimed', timestamp: new Date(Date.now() - 7200000).toISOString() },
+    { id: 'lf-3', item: 'iPhone 15 Pro Max', category: 'Electronics', description: 'Blue Titanium casing with a transparent cover. Lock screen shows World Cup calendar.', reporterType: 'volunteer', contact: 'volunteer_team@stadium.org', location: 'Food Court Area', status: 'Found', timestamp: new Date(Date.now() - 1800000).toISOString() }
+  ];
+}

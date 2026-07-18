@@ -1,5 +1,5 @@
 import React from 'react';
-import { useApp } from '../context/AppContext';
+import { useApp } from '../context/useApp.js';
 import { Leaf, Sun, Droplets, Trash2, Zap } from 'lucide-react';
 
 const SustainabilityDashboard = () => {
